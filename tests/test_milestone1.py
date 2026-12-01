@@ -78,6 +78,8 @@ class AssemblyTests(unittest.TestCase):
             with self.subTest(image=name):
                 source, golden_words = LISTINGS[name]
                 image = assemble(source)
+                example = ROOT / "examples" / (name + ".asm")
+                self.assertEqual(assemble(example.read_text(encoding="utf-8")), image)
                 self.assertEqual(image.used, used)
                 self.assertEqual(list(image.words), golden_words + [0] * (128 - used))
                 self.assertEqual(image.crc, checksum)

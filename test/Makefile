@@ -5,7 +5,7 @@
 SIM ?= icarus
 FST ?= -fst # Use more efficient FST format
 TOPLEVEL_LANG ?= verilog
-SRC_DIR = $(PWD)/../src
+SRC_DIR = $(CURDIR)/../src
 PROJECT_SOURCES = project.v sequencer_engine.v sequencer_fifo.v
 
 ifneq ($(GATES),yes)
@@ -31,7 +31,7 @@ VERILOG_SOURCES += $(wildcard $(PDK_LIBS_REF)/$(PDK_CELL_PREFIX)_stdcell/verilog
 VERILOG_SOURCES += $(PDK_LIBS_REF)/$(PDK_CELL_PREFIX)_stdcell/verilog/$(PDK_CELL_PREFIX)_stdcell.v
 
 # this gets copied in by the GDS action workflow
-VERILOG_SOURCES += $(PWD)/gate_level_netlist.v
+VERILOG_SOURCES += $(CURDIR)/gate_level_netlist.v
 
 endif
 
@@ -39,11 +39,25 @@ endif
 COMPILE_ARGS 		+= -I$(SRC_DIR)
 
 # Include the testbench sources:
-VERILOG_SOURCES += $(PWD)/tb.v
+VERILOG_SOURCES += $(CURDIR)/tb.v
 TOPLEVEL = tb
 
 # List test modules to run, separated by commas and without the .py suffix:
-COCOTB_TEST_MODULES = test
+ifeq ($(GATES),yes)
+COCOTB_TEST_MODULES = test,uart_tx
+else
+COCOTB_TEST_MODULES = test,uart_tx,protocols
+endif
 
 # include cocotb's make rules to take care of the simulator setup
 include $(shell cocotb-config --makefiles)/Makefile.sim
+
+# Run the Python suites on each RTL invocation, including Tiny Tapeout CI.
+# The lockstep helper can skip when used independently; CI must have both tools.
+ifneq ($(GATES),yes)
+.PHONY: model-and-lockstep
+sim: model-and-lockstep
+model-and-lockstep:
+	@command -v iverilog >/dev/null && command -v vvp >/dev/null
+	cd "$(CURDIR)/.." && python -m pytest -q -rs tests
+endif

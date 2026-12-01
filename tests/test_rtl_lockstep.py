@@ -144,6 +144,53 @@ def make_vectors(path):
             for op in (0x17, 0x18, 0x19, 0x21, 0x14, 0x22, 0x16, 0):
                 frame(op << 24)
 
+        # Arrange an engine PUSH on the CS deassertion acceptance edge of
+        # RX_READ. I0 rises one core edge ahead of CS, retiring RISE first.
+        image = assemble("LIT R,165\nLX 8\nfill: PUSH\nDX fill\nRISE I0\nPUSH")
+        frame(0x10000000)
+        for address, word in enumerate(image.words):
+            frame(0x11000000 | address << 16 | word)
+        frame(0x12000000 | image.crc)
+        frame(0x13000000)
+        for _ in range(32):
+            edge()
+        assert sim.rx.count == 8
+        for _ in range(8):
+            edge(0)
+        for i in reversed(range(32)):
+            bit = (0x21000000 >> i & 1) << 6
+            for clk in (0, 32):
+                for _ in range(12):
+                    edge(bit | clk)
+        for _ in range(7):
+            edge(0)
+        edge(1)
+        for _ in range(8):
+            edge(17)
+        assert sim.errors == 16 and sim.rx.count == 7 and sim.mailbox & 255 == 165
+        frame(0x10030000)
+        frame(0x11003001)
+        assert sim.accepted == 1
+        for ui in (0, 32, 0, 96):
+            for _ in range(12):
+                edge(ui)
+        assert sim.frame and sim.bits == 2
+        sim.set_reset(False)
+        edge()
+        sim.set_reset()
+        for _ in range(4):
+            edge()
+        assert sim.accepted == 0 and not sim.valid and not any(sim.imem)
+
+        image = assemble("LO P0\nPULL\nHIGH I0")
+        frame(0x10000000)
+        for address, word in enumerate(image.words):
+            frame(0x11000000 | address << 16 | word)
+        frame(0x12000000 | image.crc)
+        frame(0x13000000)
+        # TX_WRITE meets a blocked empty PULL, then T loads on the next edge.
+        frame(0x200000c3)
+        assert sim.p_oe == 1 and sim.t == 0xc3 and sim.tx.count == 0
         sim.set_reset(ena=False)
         edge()
     return sim.cycle
