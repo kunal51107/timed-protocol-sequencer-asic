@@ -13,3 +13,10 @@ For UART TX load examples/tx.asm, enqueue A5 hexadecimal and run. Observe an idl
 ## External hardware
 
 Use 3.3 V logic. For I2C connect external pull-ups to P0 (SDA) and P1 (SCL). For SPI connect P0 to clock, P1 to MOSI, P2 to MISO and P3 to active-low chip select, with an external chip-select pull-up. The host port is a separate point-to-point connection.
+
+For 1-Wire Read ROM use a single externally powered device with common
+ground. Connect DQ to P0 with an external pull-up to 3.3 V. Start with
+4.7 kΩ on a short bus. Check rise time before relying on the 13 µs sample.
+Load onewire.asm with mask 01 and CRC EFCE. RUN needs no TX bytes. On
+success, drain all eight RX bytes and check the ROM CRC. Disconnect any
+other driver from P0 before changing the wiring.

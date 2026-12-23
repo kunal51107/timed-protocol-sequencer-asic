@@ -6,7 +6,7 @@ The UART transmitter test decodes both SPI-loaded bytes, including bit widths, a
 
 The lockstep bench in ../tests compares the Python and RTL state at each rising edge. It also observes asynchronous reset before the next rising edge. Coverage includes malformed and poisoned loads, FIFO collisions, deselection while P0 is driven, reset during a partial WORD and loading a second image. A skip from invoking pytest alone indicates a missing simulator; the full RTL make target requires both iverilog and vvp.
 
-For gate-level simulation the Tiny Tapeout action supplies gate_level_netlist.v and the matching PDK models. The GL target uses two pin-only suites: the loader/FIFO/reset test and the UART TX timing test. Do not enable the lockstep bench on a synthesized netlist; it observes named architectural registers in the RTL.
+For gate-level simulation the Tiny Tapeout action supplies gate_level_netlist.v and the matching PDK models. The GL and RTL targets now share all 15 pin cases, including runtime firmware replacement in reload.py and the reset and reselection case. The original b3e0345 gate run exercised only two cases. See [the evidence by revision](../VERIFICATION.md). Do not enable the lockstep bench on a synthesized netlist; it observes named architectural registers in the RTL.
 
 ## Early measurements
 

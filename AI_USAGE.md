@@ -1,0 +1,24 @@
+# How this project used AI
+
+Kunal chose the competition, supplied the existing design and set a
+constraint for this round of work. A new protocol had to run on the
+same hardware. The hardware checkpoint is [b3e0345](https://github.com/kunal51107/timed-protocol-sequencer-asic/commit/b3e03456c63886e9b58bbc3c84f8c14325fd1dea).
+
+ChatGPT and Codex assisted with architecture exploration, the Verilog,
+assembler, simulator and tests. The early project history doesn’t give
+a reliable line-by-line account of individual authorship. The changes
+on this branch include AI-written firmware, host checks, fault injection,
+pin-level tests, report extraction, formal checks and documentation.
+Codex also ran the existing tests, investigated failures and revised
+the code. No Verilog under `src/` changed in this work.
+
+One example shows why that distinction matters. A first draft of the
+1-Wire program worked with instantaneous pull-ups. A delayed-rise test
+exposed a recovery check that ran too soon. The revised zero pulse
+is a microsecond shorter. The test that caught it remains in the suite.
+
+Here, “independent peer” means that the test observes pins and implements
+its own interpretation of the protocol. It doesn’t mean that a separate
+person wrote or certified the model. The [verification notes](VERIFICATION.md)
+link to the code and the actual runner results. Hardware measurements
+and an independent human sign-off would be separate evidence.
