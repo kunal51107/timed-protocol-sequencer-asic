@@ -4,7 +4,7 @@
 from pathlib import Path
 import sys
 import cocotb
-from cocotb.triggers import RisingEdge
+from cocotb.triggers import FallingEdge
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -53,17 +53,17 @@ async def test_sequencer_pin_level(dut):
 
     # 5. Push payload byte 0xA5, START execution, and verify pin & RX FIFO results
     await board.frame(0x200000A5)
+    samples = []
+    board.monitor = lambda oe, data: samples.append((oe, data))
     await board.frame(0x13000000)
     start_reply = await board.frame(0x00000000)
     assert (start_reply >> 24) == 0, f"Expected valid START rc=0, got {start_reply:#010x}"
 
-    for _ in range(30):
-        await RisingEdge(dut.clk)
-        p_data = int(dut.uio_out.value)
-        p_oe = int(dut.uio_oe.value)
-        dut.uio_in.value = (p_data & p_oe) | (0xFF & ~p_oe)
-        if ((int(dut.uo_out.value) >> 6) & 1) == 0:  # H_BUSY dropped
-            break
+    board.monitor = None
+    # In this image LO and release are consecutive instructions. Check the
+    # physical enable throughout both host frames, including the short pulse.
+    assert [v for v in samples if v[0]] == [(1, 0)]
+    assert samples[-1][0] == 0
 
     uo_final = int(dut.uo_out.value)
     assert (uo_final & 0x01) == 1, f"Expected O0=1, got uo_out={uo_final:#04x}"
@@ -76,3 +76,42 @@ async def test_sequencer_pin_level(dut):
     assert (rx_reply >> 24) == 0
     assert (rx_reply & 0xFF) == 0xA5, f"Expected RX byte 0xA5, got {rx_reply:#010x}"
     assert ((int(dut.uo_out.value) >> 7) & 1) == 0, "Expected H_IRQ=0 after draining RX FIFO"
+
+@cocotb.test()
+async def reset_and_reselect(dut):
+    board = Board(dut)
+    await board.reset()
+    await board.frame(0x10000000)
+    await board.frame(0x11000001)
+    # Interrupt a partially clocked second WORD before publishing it.
+    dut.ui_in.value = 0
+    for _ in range(12):
+        await FallingEdge(dut.clk)
+    dut.ui_in.value = 32
+    for _ in range(12):
+        await FallingEdge(dut.clk)
+    dut.rst_n.value = 0
+    dut.ui_in.value = 16
+    for _ in range(3):
+        await FallingEdge(dut.clk)
+    assert board.oe == board.out == 0
+    dut.rst_n.value = 1
+    for _ in range(5):
+        await board.tick()
+    assert (await board.frame(0x19000000)) == 0x00050000
+    assert (await board.frame(0)) == 0x00050000
+
+    await board.load(assemble("LO P0\nPULL"))
+    assert board.oe == 1 and board.out & 64
+    await board.check_run()
+    dut.ena.value = 0
+    for _ in range(3):
+        await FallingEdge(dut.clk)
+    assert board.oe == board.out == 0
+    dut.ena.value = 1
+    for _ in range(5):
+        await board.tick()
+    assert (await board.frame(0)) == 0x00050000
+    await board.load(assemble("HI O0\nHALT"))
+    await board.check_run()
+    assert board.out == 0x21 and board.oe == 0

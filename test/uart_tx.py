@@ -36,3 +36,4 @@ async def host_loaded_uart_tx(dut):
         await board.tick()
     assert board.out & 0xC0 == 0x40
     assert board.pads() & 1
+    await board.check_run()

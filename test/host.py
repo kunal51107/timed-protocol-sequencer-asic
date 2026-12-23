@@ -8,6 +8,8 @@ class Board:
     def __init__(self, dut):
         self.dut = dut
         self.cycle = 0
+        self.run_pending = False
+        self.monitor = None
 
     async def reset(self):
         dut = self.dut
@@ -50,6 +52,8 @@ class Board:
             dut.ui_in.value = ui
             for _ in range(clocks):
                 await FallingEdge(dut.clk)
+                if self.monitor:
+                    self.monitor(self.oe, self.data)
             self.cycle += clocks
 
         await phase(0, 8)
@@ -61,7 +65,17 @@ class Board:
             await phase(mosi | 32, 12)
         await phase(0, 8)
         await phase(16, 8)
+        # Leave the mailbox alone while a peer observes the first pin edges.
+        # Its next SPI exchange must account for RUN, even if HALT already ran.
+        if self.run_pending:
+            assert (reply & 0xFFF00000) == 0x00500000, hex(reply)
+            assert reply & 65535 == 0
+        self.run_pending = word == 0x13000000
         return reply
+
+    async def check_run(self):
+        assert self.run_pending
+        await self.frame(0)
 
     async def load(self, image, tx=()):
         reply = await self.frame(0x10000000 | image.od << 16)
@@ -76,7 +90,7 @@ class Board:
         for byte in tx:
             assert (await self.frame(0x20000000 | byte)) >> 24 == 0
         assert (await self.frame(0x13000000)) >> 24 == 0
-        assert self.out & 0x40
+        # Even a one-instruction image may already have halted here.
 
     async def receive(self, count):
         await self.frame(0x21000000)
