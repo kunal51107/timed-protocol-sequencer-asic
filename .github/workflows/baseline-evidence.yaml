@@ -1,0 +1,26 @@
+name: Inspect baseline reports
+on:
+  push:
+    branches: [competition/firmware-proof]
+    paths:
+      - .github/workflows/baseline-evidence.yaml
+      - tools/build_evidence.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  reports:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Read the two archived reports for the original public main build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 46642848199 -n tt_submission -n GDS_logs -D "$RUNNER_TEMP/baseline"
+          python tools/build_evidence.py "$RUNNER_TEMP/baseline" --sha b3e03456c63886e9b58bbc3c84f8c14325fd1dea
