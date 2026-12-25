@@ -16,6 +16,13 @@ target. [How the timing works](DESIGN.md) · [Test results](VERIFICATION.md)
 
 A single 24 MHz engine executes a volatile 128 × 16-bit image. The RP2350 uses a dedicated mode-0 SPI port to load the image and exchange bytes. Firmware controls all eight bidirectional pads, four dedicated outputs, and sampling of four dedicated inputs. The target is Tiny Tapeout IHP CMOS5L, 8×4 tiles.
 
+## UART to SPI bridge
+
+[Run the 16-request bridge and inspect the measured timing](docs/bridge.md).
+The sequencer returns an initial marker and 16 replies at 115,200 baud.
+At nominal input speed the revised program accepts consecutive frames.
+Faster input requires extra idle to preserve a full output stop bit.
+
 ## Write and run firmware
 
 From the repository root, use Python 3.8+ to assemble a padded, high-byte-first image or inspect simulated pin activity.
@@ -30,6 +37,7 @@ The assembler reports the OD mask and commit CRC. Each file below is an independ
 | File in examples/ | Pins | Behavior | TX prefill |
 |---|---|---|---|
 | tx.asm | P0 TX | 115200 baud, 8N1, idle high when the queue empties | A5 5A |
+| bridge.asm | P0–P3 SPI, P4 RX, P5 TX | 16 requests, 2.4 MHz mode 0, marker 96 then replies | none |
 | rx.asm | P0 RX | 115200 baud, false-start filtering, framing diagnostics | none |
 | spi0.asm through spi3.asm | P0 SCK, P1 MOSI, P2 MISO, P3 CS_N | 1 MHz, 64 full-duplex bits per chip selection | eight bytes |
 | fast.asm and std.asm | P0 SDA, P1 SCL | 400/100 kHz combined transaction, writes register index then reads two bytes | A4 37 A5 for address 0x52 |
@@ -89,7 +97,7 @@ python -m pip install -r test/requirements.txt
 make -C test
 ```
 
-The RTL target runs the assembler and behavioral regressions, cycle-by-cycle differential comparison, and independent cocotb peers attached to the top-level pins. It requires Icarus. For waveform inspection, open test/tb.fst. The gate-level target uses the netlist and cell models supplied by the Tiny Tapeout GL workflow and now selects the same pin-level tests as RTL. The project uses the same clock for every functional update. Reset assertion is asynchronous, with functional operation starting on the third rising edge after release.
+The RTL target runs the assembler and behavioral regressions, cycle-by-cycle differential comparison, and independent cocotb peers attached to the top-level pins. It requires Icarus. For waveform inspection, open test/tb.fst. The gate-level target uses the netlist and cell models supplied by the Tiny Tapeout GL workflow and runs the pre-existing pin-level suite. The bridge tests are RTL-only. The project uses the same clock for every functional update. Reset assertion is asynchronous, with functional operation starting on the third rising edge after release.
 
 The hardening period is 41.666 ns. Use the GDS workflow's post-route STA for the final commit to assess clock closure. Board propagation, peer timing, metastability, actual I²C rise times and fabricated-silicon behavior require separate electrical verification. The host example has been designed for MicroPython; a board demonstration is pending.
 

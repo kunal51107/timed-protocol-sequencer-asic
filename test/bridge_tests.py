@@ -4,7 +4,7 @@ from random import Random
 import cocotb
 
 from bridge_pins import Management, SPITarget, UARTSource, capture, image, receive_uart
-from bridge_timing import STOP_MIN, check_stop, spi_timing, uart_timing
+from bridge_timing import STOP_MIN, ShortStop, check_stop, spi_timing, uart_timing
 from bridge_trace import export
 
 SEED = 0xB71D6E
@@ -42,10 +42,19 @@ def validate(res, requests, replies):
     assert decoded == b"\x96" + replies, ("UART return", decoded, replies)
     assert len(starts) == 17 and len(res.target.words) == 16
     assert [a-b for a,b in zip(starts, res.source.starts)] == [65]*16
+    # Cross-check the stimulus clock against the input level actually sampled.
+    for tick in res.source.starts:
+        assert res.samples[tick-1] & 16 and not res.samples[tick] & 16
     stops, start_bits, data_bits = uart_timing(res.tx, starts, decoded)
     timing = spi_timing(res.samples, res.source.starts)
     assert set(timing["select_offsets"]) == {1950}
     assert min(timing["gaps"]) >= 47, timing["gaps"]
+    assert starts[-1] - res.source.starts[-1] == 2195
+    if res.target.delay is not None:
+        # MISO is driven on falling core edges. Integer lead excludes 0.5 tick.
+        delay = res.target.delay
+        assert min(timing["miso_lead"], default=4-delay) >= 4-delay
+        assert min(timing["miso_trail"], default=6+delay) >= 6+delay
     assert res.done is not None and res.done-starts[-1] >= 2084
     assert all(res.tx[res.done-209:]), "drain did not hold idle"
     timing.update(stop=stops, start=start_bits, data=data_bits)
@@ -82,7 +91,7 @@ async def measured_envelope(dut):
             await host.restart()
         label = f"zero_{rate}_{idle}"
         res = await capture(host,UARTSource(REQUESTS,rate,idle=idle),SPITarget(ZEROS),
-                            name=label if rate==102 else None)
+                            name=label)
         spans = stop_study(res)
         assert {x[1] for x in spans} == {1874}
         w = [x[2] for x in spans]
@@ -92,10 +101,11 @@ async def measured_envelope(dut):
             validate(res,REQUESTS,ZEROS)
         else:
             assert all(n < STOP_MIN for n in w)
+            assert (min(w), max(w)) == {101:(188,189), 102:(168,169)}[rate]
             try:
                 check_stop(min(w))
-            except AssertionError as err:
-                assert err.args[0][0] == "short UART stop"
+            except ShortStop as err:
+                assert err.args == ("short UART stop", min(w), STOP_MIN)
             else:
                 raise AssertionError("short stop escaped the monitor")
         dut._log.info("STOP_ENVELOPE rate=%d extra=%d stop=%d..%d gap=%d accepted=%s",
@@ -178,12 +188,21 @@ async def malformed_and_missing(dut):
     await host.command(0x14)
     await host.command(0x16)
     await host.restart()
+    # Force the next start into the 2037 idle check after a good first byte.
+    src = UARTSource(REQUESTS)
+    src.schedule[300+2037] = (5000,0)
+    res = await capture(host,src,SPITarget(ALT),fault=True,name="overrun")
+    assert bytes(res.target.words) == REQUESTS[:1] and not res.target.active
+    assert (await host.command(0x17)) & 65535 == 0x0680
+    await host.command(0x14)
+    await host.command(0x16)
+    await host.restart()
     # Missing slave has no detectable handshake. Explicit pull-up gives FF.
     res=await capture(host,UARTSource(REQUESTS),SPITarget(ZEROS,None),
                       name="missing_target")
     validate(res,REQUESTS,bytes([255])*16)
     assert res.last & 0x80 == 0
-    dut._log.info("FAULT_CASES glitch rejected, bad stop trap 05 after 3 SPI bytes, detached FF")
+    dut._log.info("FAULT_CASES glitch rejected, bad stop trap 05 after 3 SPI bytes, overrun trap 06 after 1, detached FF")
 
 
 @cocotb.test()

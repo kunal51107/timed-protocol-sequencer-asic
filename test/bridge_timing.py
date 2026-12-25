@@ -5,8 +5,13 @@ from itertools import groupby
 STOP_MIN = 209
 
 
+class ShortStop(AssertionError):
+    """A physical high interval ended before one complete nominal bit."""
+
+
 def check_stop(width):
-    assert width >= STOP_MIN, ("short UART stop", width, STOP_MIN)
+    if width < STOP_MIN:
+        raise ShortStop("short UART stop", width, STOP_MIN)
 
 
 def uart_timing(line, starts, values):

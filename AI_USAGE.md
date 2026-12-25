@@ -22,3 +22,11 @@ its own interpretation of the protocol. It doesn’t mean that a separate
 person wrote or certified the model. The [verification notes](VERIFICATION.md)
 link to the code and the actual runner results. Hardware measurements
 and an independent human sign-off would be separate evidence.
+
+For the [bridge experiment](docs/bridge.md), Kunal requested a pin-level
+check of the feasibility lab, including a reproduction before changing
+the program. Codex wrote the Cocotb peers, measured the original defect
+on the 2b169e4 hardware, revised nine firmware deadlines, added timing
+and recovery checks, and prepared the report using GitHub Actions logs.
+The restricted timing envelope and missing-target behavior are part of
+the results. This work did not include a board or gate-level bridge test.
