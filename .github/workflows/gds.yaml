@@ -2,6 +2,7 @@ name: gds
 
 on:
   push:
+    branches-ignore: [bridge/rtl-verification]
   workflow_dispatch:
 
 jobs:

@@ -44,6 +44,9 @@ TOPLEVEL = tb
 
 # List test modules to run, separated by commas and without the .py suffix:
 COCOTB_TEST_MODULES = test,uart_tx,protocols,reload
+ifneq ($(GATES),yes)
+COCOTB_TEST_MODULES := bridge_tests,$(COCOTB_TEST_MODULES)
+endif
 
 # include cocotb's make rules to take care of the simulator setup
 include $(shell cocotb-config --makefiles)/Makefile.sim
