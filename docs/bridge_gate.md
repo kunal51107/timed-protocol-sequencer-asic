@@ -30,3 +30,16 @@ python tools/gate_compare.py results
 The [comparator](../tools/gate_compare.py) joins 80 batches in rate order, checks the JUnit results and identical input manifests, and compares all 26 canonical JSON hashes to [the reference](../tools/gate_rtl_hashes.json) from [RTL job 159922923598](https://github.com/kunal51107/timed-protocol-sequencer-asic/actions/runs/51731983998/job/159922923598). They cover 22 pin captures, the matrix, the original stop intervals, corrected stop envelope and sample probes. FST files include the full simulation. VCDs encode settled external observations using the same convention as RTL.
 
 The unpaced +1% and +2% failures, one-tick-late SPI corruption and the detached target with a pull-up remain in the tests. A passing test confirms the expected failure was observed. Functional models and the 41,666 ps clock check logical sequencing. No delay-annotated, board or manufactured device claim follows from this run.
+
+## Delay annotation is a separate qualification
+
+After the functional workload finished on [the first gate run](https://github.com/kunal51107/timed-protocol-sequencer-asic/actions/runs/51747766917), the comparison script counted out-of-filter XML cases as executions. All 26 designated cases ran successfully. The corrected aggregator checks each required name and the PASS records in the simulation logs. A skipped required case, failure or mismatch still fails the comparison.
+
+Run the optional simulator capability check after preparing the netlist and PDK as above.
+
+```sh
+gh api repos/kunal51107/timed-protocol-sequencer-asic/actions/artifacts/17701321911/zip > logs.zip
+python tools/gate_sdf_probe.py logs.zip
+```
+
+The [probe](../tools/gate_sdf_probe.py) authenticates the routed archive and individual SDFs and checks that the final netlist equals the submitted bytes. It uses the original cell models with specify blocks enabled. The control and each PVT case exercise reset and READY on the exact netlist. The simulator uses the middle delay column within each distinct corner. The job records compiler and annotation diagnostics, coverage indicators and pin transitions as evidence. Its completion means the diagnostic ran. It does not certify an annotated bridge run. Reject incomplete interconnect, conditional paths or timing checks for timing signoff.

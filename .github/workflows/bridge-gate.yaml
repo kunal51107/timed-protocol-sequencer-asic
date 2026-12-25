@@ -64,6 +64,7 @@ jobs:
           python -m pip install -r test/requirements.txt
           wget -q --tries=4 https://github.com/TinyTapeout/iverilog/releases/download/v13.0/iverilog_13.0-1_amd64.deb
           sha256sum iverilog_13.0-1_amd64.deb
+          echo "888bca6b06289ea8b55368d43db38dc88932938319ab40d45a763ce5114e8505  iverilog_13.0-1_amd64.deb" | sha256sum -c -
           sudo apt-get update -q
           sudo apt-get install -y ./iverilog_13.0-1_amd64.deb
           python -V
@@ -103,3 +104,60 @@ jobs:
         with:
           name: verified-matrix
           path: results/matrix.json
+
+  sdf:
+    name: Inventory SDF support on original netlist
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PDK: ihp-sg13cmos5l
+      PDK_ROOT: /home/runner/pdk
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Authenticate existing submission and firmware base
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17701890987" > attestation.json
+          jq -e '.workflow_run.id == 51404096091 and .workflow_run.head_sha == "2b169e4fb058bd88ccdadcb5127c4680b398fb50" and .name == "tt_submission" and (.expired | not)' attestation.json
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17701890987/zip" > submission.zip
+          sha256sum submission.zip
+          git fetch --no-tags --depth=1 https://github.com/kunal51107/timed-protocol-sequencer-asic.git 55da41892292dadbfc8542dfb6b1605050d02bd2
+          git diff --exit-code 55da41892292dadbfc8542dfb6b1605050d02bd2 HEAD -- src examples info.yaml test/Makefile test/tb.v test/host.py test/bridge_*.py test/test.py test/protocols.py test/reload.py test/uart_tx.py
+      - uses: TinyTapeout/ciel-action@7ac3e42cf2e1a080f1fc6d7b56d732a2ad17d9f6
+        with:
+          pdk_name: ihp-sg13cmos5l
+          pdk_version: e73adb4045731ddec21634146d536380057f6a26
+          pdk_root: /home/runner/pdk
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Prepare original gate simulation inputs
+        run: |
+          set -euo pipefail
+          python tools/gate_inputs.py submission.zip
+          python -m pip install -r test/requirements.txt
+          wget -q --tries=4 https://github.com/TinyTapeout/iverilog/releases/download/v13.0/iverilog_13.0-1_amd64.deb
+          echo "888bca6b06289ea8b55368d43db38dc88932938319ab40d45a763ce5114e8505  iverilog_13.0-1_amd64.deb" | sha256sum -c -
+          sudo apt-get update -q
+          sudo apt-get install -y ./iverilog_13.0-1_amd64.deb
+          python -V
+          iverilog -V
+      - name: Check three original SDFs with specify enabled
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17701321911/zip" > logs.zip
+          python tools/gate_sdf_probe.py logs.zip
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: sdf-capability-probe
+          path: |
+            sdf-results/*.log
+            sdf-results/probe.json
+            sdf-results/sdf_probe.v
+            test/inputs.json
