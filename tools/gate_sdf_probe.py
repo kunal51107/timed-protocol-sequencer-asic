@@ -58,12 +58,16 @@ def execute(label, args, timeout=180):
     transitions = [s for s in lines if s.startswith(('READY_TRANSITION','PROBE_END','RESET_UNRESOLVED'))]
     result = dict(returncode=rc, log_bytes=log.stat().st_size, log_lines=len(lines),
                   diagnostics=len(diagnostics), examples=diagnostics[:4], top=kinds.most_common(8),
+                  counts={s:sum(s in line for line in lines) for s in
+                          ('SDF ERROR', 'SDF WARNING', 'COND not supported',
+                           'TIMINGCHECK not supported','Could not find net',
+                           'Timing checks are not supported','Unable to match')},
                   pins=transitions, tail=lines[-3:])
     print('SDF_PROBE', label, json.dumps(result,sort_keys=True), flush=True)
     return result
 
 
-def main(archive):
+def main(archive, selected):
     if not __debug__:
         raise RuntimeError('Run with input verification enabled')
     assert digest(archive.read_bytes()) == LOGS
@@ -74,14 +78,15 @@ def main(archive):
     ref = Path(os.environ['PDK_ROOT'])/PDK/'libs.ref'
     models = [ref/f'sg13cmos5l_{lib}'/'verilog'/f'sg13cmos5l_{name}.v'
               for lib,name in [('io','io'),('stdcell','udp'),('stdcell','stdcell')]]
-    compile_result = execute('compile',['iverilog','-g2012','-gspecify','-Ttyp',
+    compile_result = execute('compile',['iverilog','-g2012','-gspecify','-ginterconnect','-Ttyp',
                                        '-s','sdf_probe','-o','sim.vvp', *models, nl,'sdf_probe.v'])
     report = dict(compile=compile_result, corners={})
     if compile_result['returncode'] == 0:
         report['control'] = execute('control',['vvp','sim.vvp','+no_sdf'])
     with zipfile.ZipFile(archive) as z:
         assert z.read(f'runs/wokwi/final/nl/{TOP}.nl.v') == nl.read_bytes()
-        for corner,expected in CORNERS.items():
+        for corner in selected:
+            expected = CORNERS[corner]
             blob = z.read(f'runs/wokwi/final/sdf/{corner}/{TOP}__{corner}.sdf')
             assert digest(blob) == expected
             (WORK/'corner.sdf').write_bytes(blob)
@@ -90,11 +95,11 @@ def main(archive):
             report['corners'][corner] = dict(sha256=expected, entries=info)
             print('SDF_INPUT',corner,expected,info,flush=True)
             if compile_result['returncode'] == 0:
-                probe = execute(corner,['vvp','sim.vvp','-sdf-verbose'])
+                probe = execute(corner,['vvp','sim.vvp','-sdf-verbose'],timeout=1500)
                 report['corners'][corner]['probe'] = probe
     (WORK/'probe.json').write_text(json.dumps(report,indent=2))
     print('Diagnostic inventory complete. Check warnings, annotation coverage and pin delays before any timing claim.')
 
 
 if __name__ == '__main__':
-    main(Path(sys.argv[1]))
+    main(Path(sys.argv[1]), sys.argv[2:] or list(CORNERS))

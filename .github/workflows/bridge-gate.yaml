@@ -106,9 +106,13 @@ jobs:
           path: results/matrix.json
 
   sdf:
-    name: Inventory SDF support on original netlist
+    name: sdf-${{ matrix.corner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        corner: [nom_fast_1p32V_m40C, nom_typ_1p20V_25C, nom_slow_1p08V_125C]
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 35
     env:
       PDK: ihp-sg13cmos5l
       PDK_ROOT: /home/runner/pdk
@@ -146,16 +150,16 @@ jobs:
           sudo apt-get install -y ./iverilog_13.0-1_amd64.deb
           python -V
           iverilog -V
-      - name: Check three original SDFs with specify enabled
+      - name: Probe the original SDF with specify and interconnect enabled
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17701321911/zip" > logs.zip
-          python tools/gate_sdf_probe.py logs.zip
+          python tools/gate_sdf_probe.py logs.zip ${{ matrix.corner }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: sdf-capability-probe
+          name: sdf-probe-${{ matrix.corner }}
           path: |
             sdf-results/*.log
             sdf-results/probe.json
