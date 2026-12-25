@@ -1,18 +1,18 @@
 """External, digital bridge peers. All observations are package pins."""
 from pathlib import Path
 import sys
+from math import ceil
 
-import cocotb
 from cocotb.triggers import FallingEdge, Timer
 from host import Board
+from bridge_trace import Trace, PERIOD
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from tools.asm import assemble
 
-CLK_PS = 41666                      # match Board.reset
+CLK_PS = PERIOD                      # match Board.reset
 BIT = 24_000_000 / 115200
-OUT = Path(__file__).resolve().parent / "output"
 MASK = 0x2B                         # SCK, MOSI, CS_N, UART TX
 
 
@@ -51,7 +51,7 @@ class UARTSource:
             self.events.extend([(80., 0), (80. + glitch, 1)])
         for i, byte in enumerate(data):
             start = 300 + phase + i * (10 * self.width + idle)
-            self.starts.append(round(start))
+            self.starts.append(ceil(start - 1e-9))
             bits = [0] + [(byte >> k) & 1 for k in range(8)] + [int(i != bad)]
             self.events.extend((start + j * self.width, b) for j, b in enumerate(bits))
         self.end = round(start + 10 * self.width)
@@ -95,6 +95,8 @@ class SPITarget:
         self.active = False
 
     def drive(self, t):
+        if self.delay is None:
+            return 1  # detached device, testbench pull-up
         if t == self.due:
             self.miso = self.pending
         return self.miso
@@ -121,28 +123,113 @@ class SPITarget:
                 self.word = (self.word << 1) | ((pins >> 1) & 1)
         if self.active and changed & 9 and not pins & 1 and len(self.edges) < 16:
             self.pending = self.data[len(self.words)] >> (7 - len(self.edges)//2) & 1
-            self.due = t + 1 + self.delay
+            self.due = t + 1 + (self.delay or 0)
         self.old = pins
 
 
-async def capture(host, source, target):
-    """Falling-edge observation of registered outputs after each rising edge."""
+def stop_frame():
+    """One management STOP. CS rises at offset 784, recognized two ticks later."""
+    waveform = [0]*8
+    for i in reversed(range(32)):
+        mosi = (0x14000000 >> i & 1) << 6
+        waveform.extend([mosi]*12 + [mosi | 32]*12)
+    return waveform + [0]*8 + [16]*8
+
+
+class Capture:
+    def __init__(self, source, target):
+        self.source = source
+        self.target = target
+        self.samples = bytearray()
+        self.released = self.done = None
+        self.last = self.last_data = None
+        self.trace = None
+
+    @property
+    def tx(self):
+        return [p>>5 & 1 for p in self.samples]
+
+
+async def capture(host, source, target, *, name=None, abort=None, at=None,
+                  fault=False, case=""):
+    """Drive independent external pins and observe settled outputs each clock.
+
+    t=0 is the first rising edge after entry. Offsets are ps from the preceding
+    falling edge. During a normal exchange UI is held at management idle.
+    """
     dut = host.dut
+    result = Capture(source,target)
+    traced = result.trace = Trace(host)
     rx = 1
-    line = []
-    for t in range(source.end + 2800):
-        miso = target.drive(t)
-        pad = (host.data & MASK) | (rx << 4) | (miso << 2) | 0xC0
-        dut.uio_in.value = pad
-        if t in source.schedule:
-            off, rx = source.schedule[t]
-            await Timer(off, unit="ps")
-            dut.uio_in.value = (pad & ~16) | (rx << 4)
-        await FallingEdge(dut.clk)
-        assert int(dut.ui_in.value) == 16, ("management activity", t)
-        assert host.oe == MASK, ("drive error", t, host.oe)
-        pins = host.data
-        line.append(pins >> 5 & 1)
-        target.observe(t, pins)
-    assert host.out & 0xE0 == 0x20 and not target.active
-    return line
+    frame = stop_frame()
+    ui, rst = 16, 1
+    oe, data, out = host.oe, host.data, host.out
+    previous = None
+    failure = True
+    try:
+        for t in range(source.end + 2800):
+            if abort == "reset" and t == at:
+                rst = 0
+                dut.rst_n.value = 0
+            if abort == "stop":
+                idx = t - (at - 786)
+                ui = frame[idx] if 0 <= idx < len(frame) else 16
+                dut.ui_in.value = ui
+            miso = target.drive(t)
+            pad = (data & oe) | (rx << 4) | (miso << 2) | (0xEB & ~oe)
+            if previous != (pad, ui, rst):
+                dut.uio_in.value = pad
+                traced.inputs(t*CLK_PS, ui, pad, rst)
+                previous = (pad, ui, rst)
+            sampled = pad
+            if not rst and t == at:
+                await Timer(2, unit="ps")
+                assert host.oe == host.data == host.out == 0, "asynchronous release"
+                traced.outputs(t*CLK_PS+2,0,0,0)
+            if t in source.schedule:
+                off, rx = source.schedule[t]
+                await Timer(off, unit="ps")
+                pad = (pad & ~16) | (rx << 4)
+                dut.uio_in.value = pad
+                traced.inputs(t*CLK_PS+off, ui, pad, rst)
+                previous = (pad, ui, rst)
+                if off < CLK_PS//2:
+                    sampled = pad
+            await FallingEdge(dut.clk)
+            traced.length = t+1
+            if int(dut.ui_in.value) != ui:
+                raise AssertionError(("unexpected management activity", t))
+            cur, enabled, status = host.data, host.oe, host.out
+            if (cur,enabled,status) != (data,oe,out):
+                traced.outputs(t*CLK_PS+CLK_PS//2,cur,enabled,status)
+            data,oe,out = cur,enabled,status
+            result.last, result.last_data = out,data
+            if result.done is None and not out & 64:
+                result.done = t
+            if not oe:
+                if result.released is None:
+                    result.released = t
+                assert abort or fault, ("unexpected release", t, out)
+                assert not data and not out & 64, ("drive after abort", t)
+                if t >= result.released+32:
+                    break
+                continue
+            assert result.released is None, ("re-drive", t)
+            assert oe == MASK, ("driver conflict", t, oe)
+            pins = (cur & MASK) | (sampled & ~MASK)
+            result.samples.append(pins)
+            target.observe(t,pins)
+        if abort or fault:
+            assert result.released is not None
+            if abort:
+                assert result.released == at, (abort, result.released, at)
+            if fault:
+                assert result.last & 0xE0 == 0xA0
+        else:
+            assert result.last & 0xE0 == 0x20 and not target.active
+        failure = False
+        return result
+    finally:
+        if name or failure:
+            traced.save(name or "unexpected", dict(case=case, rx_starts=source.starts,
+                        abort=abort, at=at, delay=target.delay))
