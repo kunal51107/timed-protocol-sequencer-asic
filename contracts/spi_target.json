@@ -1,0 +1,210 @@
+{
+  "assumptions": "Single byte at 1 MHz. External changes quantized to the next capture tick. MOSI 55, MISO AA.",
+  "scenario": {
+    "inputs": [
+      [
+        1,
+        "P0",
+        0
+      ],
+      [
+        1,
+        "P1",
+        0
+      ],
+      [
+        13,
+        "P3",
+        0
+      ],
+      [
+        29,
+        "P0",
+        1
+      ],
+      [
+        41,
+        "P0",
+        0
+      ],
+      [
+        41,
+        "P1",
+        1
+      ],
+      [
+        53,
+        "P0",
+        1
+      ],
+      [
+        65,
+        "P0",
+        0
+      ],
+      [
+        65,
+        "P1",
+        0
+      ],
+      [
+        77,
+        "P0",
+        1
+      ],
+      [
+        89,
+        "P0",
+        0
+      ],
+      [
+        89,
+        "P1",
+        1
+      ],
+      [
+        101,
+        "P0",
+        1
+      ],
+      [
+        113,
+        "P0",
+        0
+      ],
+      [
+        113,
+        "P1",
+        0
+      ],
+      [
+        125,
+        "P0",
+        1
+      ],
+      [
+        137,
+        "P0",
+        0
+      ],
+      [
+        137,
+        "P1",
+        1
+      ],
+      [
+        149,
+        "P0",
+        1
+      ],
+      [
+        161,
+        "P0",
+        0
+      ],
+      [
+        161,
+        "P1",
+        0
+      ],
+      [
+        173,
+        "P0",
+        1
+      ],
+      [
+        185,
+        "P0",
+        0
+      ],
+      [
+        185,
+        "P1",
+        1
+      ],
+      [
+        197,
+        "P0",
+        1
+      ],
+      [
+        209,
+        "P0",
+        0
+      ],
+      [
+        219,
+        "P3",
+        1
+      ]
+    ],
+    "tx": [
+      170
+    ],
+    "cycles": 243
+  },
+  "rules": [
+    {
+      "name": "First OE",
+      "from": "input fall P3",
+      "to": "enable P2",
+      "min": 10,
+      "max": 10
+    },
+    {
+      "name": "Prepared before SCK",
+      "from": "write OUTH P2",
+      "to": "input rise P0",
+      "min": 2
+    },
+    {
+      "name": "Data capture",
+      "from": "input rise P0",
+      "to": "sample INL P1",
+      "min": 2,
+      "max": 5
+    },
+    {
+      "name": "Update from fall",
+      "from": {
+        "event": "input fall P0",
+        "start": 1,
+        "stop": 8
+      },
+      "to": {
+        "event": "write OUTH P2",
+        "start": 1
+      },
+      "min": 5,
+      "max": 8
+    },
+    {
+      "name": "Deselect",
+      "from": "input rise P3",
+      "to": "release P2",
+      "min": 0,
+      "max": 11
+    },
+    {
+      "kind": "count",
+      "name": "PULL",
+      "from": "PULL",
+      "min": 1,
+      "max": 1
+    },
+    {
+      "kind": "count",
+      "name": "PUSH",
+      "from": "PUSH",
+      "min": 1,
+      "max": 1
+    },
+    {
+      "kind": "count",
+      "name": "FAULT",
+      "from": "FAULT",
+      "min": 0,
+      "max": 0
+    }
+  ]
+}

@@ -1,5 +1,8 @@
 # Timed Protocol Sequencer
 
+[Run the firmware SPI target](SPI_TARGET.md) on the existing sequencer.
+The controller determines SCK and select timing. See the guard time before sharing MISO.
+
 [Analyze a program's timing](TIMING.md) with `python tools/timing.py examples/bridge.asm`.
 The report separates cycle-model measurements, static bounds and contract failures.
 

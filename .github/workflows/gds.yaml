@@ -2,7 +2,7 @@ name: gds
 
 on:
   push:
-    branches-ignore: [bridge/rtl-verification, bridge/gate-verification, firmware/timing-analysis]
+    branches-ignore: [bridge/rtl-verification, bridge/gate-verification, firmware/timing-analysis, firmware/spi-target]
   workflow_dispatch:
 
 jobs:

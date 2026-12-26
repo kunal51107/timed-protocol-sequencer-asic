@@ -39,6 +39,9 @@ def record(image, scenario, peer=None):
     for t in range(1, scenario.get("cycles", 10000) + 1):
         for name, v in changes[t]:
             i = int(name[1])
+            prior = (external if name[0] == "P" else ui) >> i & 1
+            if v != prior:
+                events[("input rise " if v else "input fall ") + name].append(t)
             if name[0] == "P":
                 external = (external & ~(1 << i)) | v << i
             else:

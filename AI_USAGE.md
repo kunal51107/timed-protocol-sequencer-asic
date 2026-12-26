@@ -37,3 +37,9 @@ Kunal proposed the analyzer and acceptance cases. Codex audited the
 instruction timing, implemented the software, contracts and tests, and
 compared the cycle model against the saved RTL and functional gate
 waveforms. This phase uses the original hardware and example programs.
+
+## Firmware SPI target
+
+Kunal specified the controller, timing and abort experiments. Codex developed
+the polling firmware, blocking comparison, timing fixtures, independent pin
+peer and CI checks, using the unchanged sequencer and prior gate artifact.
