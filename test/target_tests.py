@@ -173,6 +173,10 @@ async def lifecycle(b, result):
             for _ in range(4):
                 await b.tick(8)
             assert b.out==32
+            # Reset invalidates the in-flight RUN response in the host mailbox.
+            # Check the reset reply explicitly before the new BEGIN frame.
+            b.run_pending=False
+            assert await b.frame(0)==0x00050000
         await exercise(b,result,"after_"+action,[frame()], "pass",image,action=="reset")
 
     # No reset between the target, controller, and restored target.

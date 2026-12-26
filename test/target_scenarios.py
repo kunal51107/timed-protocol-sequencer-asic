@@ -76,6 +76,9 @@ def groups(name):
         for j in range(2):
             yield f"pair_stream_{j}", [
                 frame([i,255-i],[0x5a,0xe7],extra=10,phase=PHASES[j*4+i]) for i in range(4)], "pass"
+        # Exercise the longest cancellation path immediately after byte commit.
+        yield "pair_rollover", [frame([85,170],[170,85],extra=10,abort="l8",phase=HALF+1,delta=5),
+                                frame([1,2],[3,4],extra=10,phase=HALF+1)], "recover"
         for cut in ("h5","l8","h9","h15","l15"):
             yield f"pair_abort_{cut}", [frame([85,170],[170,85],extra=10,abort=cut,phase=HALF+1),
                                        frame([1,2],[3,4],extra=10,phase=HALF+1)], "recover"
