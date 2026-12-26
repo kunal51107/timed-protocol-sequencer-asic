@@ -1,0 +1,10 @@
+{
+  "assumptions": "Two preloaded bytes, no host refill. Final PULL should wait.",
+  "scenario": {"tx":[0,85],"cycles":4600},
+  "rules": [
+    {"name":"frames","from":"write LO P0","min":2,"max":2,"kind":"count"},
+    {"name":"start","from":"write LO P0","to":{"event":"write OUTL P0","start":0,"step":8},"min":208,"max":209},
+    {"name":"stop","from":{"event":"write HI P0","start":1,"stop":2},"to":{"event":"write LO P0","start":1},"min":209},
+    {"name":"faults","from":"FAULT","min":0,"max":0,"kind":"count"}
+  ]
+}

@@ -30,3 +30,10 @@ on the 2b169e4 hardware, revised nine firmware deadlines, added timing
 and recovery checks, and prepared the report using GitHub Actions logs.
 The restricted timing envelope and missing-target behavior are part of
 the results. This work did not include a board or gate-level bridge test.
+
+## Firmware timing analysis
+
+Kunal proposed the analyzer and acceptance cases. Codex audited the
+instruction timing, implemented the software, contracts and tests, and
+compared the cycle model against the saved RTL and functional gate
+waveforms. This phase uses the original hardware and example programs.

@@ -1,0 +1,14 @@
+{
+  "assumptions": "Three TX bytes, prompt pullups, ACK on three writes, all read bits high. Also analyze with --stretch 80.",
+  "scenario": {"peer":"i2c","tx":[164,55,165],"cycles":15000,"stretch":0},
+  "wait_max": {"*":100},
+  "rules": [
+    {"name":"bit pulses","from":"PER","min":45,"max":45,"kind":"count"},
+    {"name":"data and ACK samples","from":"sample INL P0","min":45,"max":45,"kind":"count"},
+    {"name":"SCL driven low","from":"enable P1","to":"release P1","min":40,"max":40},
+    {"name":"first byte periods","from":{"event":"enable P1","start":0,"stop":10},"min":60,"kind":"period"},
+    {"name":"read bytes","from":"PUSH","min":2,"max":2,"kind":"count"},
+    {"name":"one halt","from":"HALT","min":1,"max":1,"kind":"count"},
+    {"name":"no fault","from":"FAULT","min":0,"max":0,"kind":"count"}
+  ]
+}

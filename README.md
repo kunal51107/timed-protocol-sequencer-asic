@@ -1,5 +1,8 @@
 # Timed Protocol Sequencer
 
+[Analyze a program's timing](TIMING.md) with `python tools/timing.py examples/bridge.asm`.
+The report separates cycle-model measurements, static bounds and contract failures.
+
 P0 sends a UART byte. The host stops the engine, loads a different program
 and reads a 64-bit 1-Wire serial number on the same pin. There's no chip
 reset between transfers. [Watch the sequence in the RTL test](test/reload.py)

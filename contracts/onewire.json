@@ -1,0 +1,15 @@
+{
+  "assumptions": "Ideal pullup, presence from 1000 to 2999 ticks after first released input edge, then all ones. Timing only, no ROM CRC claim.",
+  "scenario": {"peer":"onewire","cycles":150000},
+  "rules": [
+    {"name":"reset low","from":{"event":"enable P0","start":0,"stop":1},"to":{"event":"release P0","start":0,"stop":1},"min":12000,"max":12000},
+    {"name":"presence check","from":{"event":"release P0","start":0,"stop":1},"to":{"event":"sample GET P0","start":1,"stop":2},"min":1500,"max":1800},
+    {"name":"read slots","from":"sample INR P0","min":64,"max":64,"kind":"count"},
+    {"name":"slot time","from":{"event":"enable P0","start":1},"min":1680,"max":1680,"kind":"period"},
+    {"name":"read low","from":{"event":"enable P0","start":9},"to":{"event":"release P0","start":9},"min":60,"max":90},
+    {"name":"read aperture","from":{"event":"enable P0","start":9},"to":"sample INR P0","min":240,"max":360},
+    {"name":"received","from":"PUSH","min":8,"max":8,"kind":"count"},
+    {"name":"one halt","from":"HALT","min":1,"max":1,"kind":"count"},
+    {"name":"no fault","from":"FAULT","min":0,"max":0,"kind":"count"}
+  ]
+}

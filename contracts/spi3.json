@@ -1,0 +1,14 @@
+{
+  "assumptions": "Mode 3, eight prefilled TX bytes, RX empty, MISO held high.",
+  "scenario": {"tx":[170,170,170,170,170,170,170,170],"cycles":2000},
+  "rules": [
+    {"name":"clocks","from":"fall P0","min":64,"max":64,"kind":"count"},
+    {"name":"period","from":"fall P0","min":24,"max":24,"kind":"period"},
+    {"name":"active phase","from":"fall P0","to":{"event":"rise P0","start":1},"min":12,"max":12},
+    {"name":"capture offset","from":{"event":"rise P0","start":1},"to":"sample INL P2","min":0,"max":0},
+    {"name":"RX pushes","from":"PUSH","min":8,"max":8,"kind":"count"},
+    {"name":"period overruns","from":"late PER","min":0,"max":0,"kind":"count"},
+    {"name":"one halt","from":"HALT","min":1,"max":1,"kind":"count"},
+    {"name":"no fault","from":"FAULT","min":0,"max":0,"kind":"count"}
+  ]
+}

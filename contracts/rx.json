@@ -1,0 +1,11 @@
+{
+  "assumptions": "One 0x00 frame, idle high then no further traffic. Empty RX FIFO.",
+  "scenario": {"inputs":[[300,"P0",0],[2175,"P0",1]],"cycles":2500},
+  "rules": [
+    {"name":"bits","from":"sample INR P0","min":8,"max":8,"kind":"count"},
+    {"name":"first data","from":"sample FALL P0","to":{"event":"sample INR P0","start":0,"stop":1},"min":300,"max":325},
+    {"name":"stop","from":"sample FALL P0","to":{"event":"sample GET P0","start":1},"min":1920,"max":2020},
+    {"name":"pushed","from":"PUSH","min":1,"max":1,"kind":"count"},
+    {"name":"faults","from":"FAULT","min":0,"max":0,"kind":"count"}
+  ]
+}

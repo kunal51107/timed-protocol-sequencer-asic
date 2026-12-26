@@ -1,0 +1,27 @@
+name: Firmware timing
+on:
+  push:
+    branches: [firmware/timing-analysis]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  analyzer:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - run: python -m pip install pytest==8.4.2
+      - run: python -m pytest -v tests/test_timing.py
+      - run: python -m tools.timing_study reports
+      - uses: actions/upload-artifact@v7
+        with:
+          name: timing-reports
+          path: reports/
+          if-no-files-found: error
